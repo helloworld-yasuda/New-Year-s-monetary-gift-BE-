@@ -89,6 +89,9 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > d
 
 以下はこれから実装します。
 
+リクエストやレスポンスの詳細は、アプリを起動して Swagger UI（http://localhost:8080/swagger-ui.html ）で確認できます。
+定義は `src/main/resources/static/openapi.yaml` にあるので、APIの仕様を変えるときはこのファイルも直します。
+
 | ID | API | メソッド | エンドポイント |
 | --- | --- | --- | --- |
 | A001 | 新規登録 | POST | `/api/auth/signup` |
