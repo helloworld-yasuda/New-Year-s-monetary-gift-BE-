@@ -1,0 +1,43 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spring_app
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?.env を作成してください}
+      DB_USERNAME: ${DB_USERNAME:?.env を作成してください}
+      DB_PASSWORD: ${DB_PASSWORD:?.env を作成してください}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src # ソースをマウント（保存即反映のため）
+      - ./pom.xml:/app/pom.xml # pom.xml をマウント
+      - ~/.m2:/root/.m2 # Maven の依存関係キャッシュ
+
+  db:
+    image: postgres:17
+    container_name: postgres-container
+    ports:
+      - "127.0.0.1:5432:5432" # 自分のPCからだけ接続できるようにする
+    environment:
+      POSTGRES_DB: ${DB_NAME:?.env を作成してください}
+      POSTGRES_USER: ${DB_USERNAME:?.env を作成してください}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env を作成してください}
+      TZ: Asia/Tokyo
+      PGTZ: Asia/Tokyo
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
