@@ -5,8 +5,9 @@ info:
   description: |
     金額と確率を自由に設定したルーレットを回して、お年玉の金額を決めるアプリのAPIです。
 
-    - ログイン状態はJWTで管理し、HttpOnlyのCookieに入れます。ログインAPIを実行すると、以降のリクエストにはブラウザが自動でCookieを付けます。
+    - ログイン状態はJWTで管理し、HttpOnlyのCookieに入れます。新規登録かログインに成功すると、以降のリクエストにはブラウザが自動でCookieを付けます。
     - 他の人のルーレットのidを指定した場合は、存在しないときと同じ404を返します。
+    - エラーのときは `message` を返します。画面にそのまま表示できます。入力エラーが複数あるときは、最初の1つだけを返します。
 servers:
   - url: /
 tags:
@@ -22,7 +23,7 @@ paths:
       tags: [認証]
       operationId: signup
       summary: A001 新規登録
-      description: メールアドレスとパスワードでアカウントを作成します。
+      description: メールアドレスとパスワードでアカウントを作成し、そのままログイン状態にします。JWTをHttpOnlyのCookieに入れて返します。
       security: []
       requestBody:
         required: true
@@ -33,14 +34,25 @@ paths:
       responses:
         "201":
           description: 登録できた
+          headers:
+            Set-Cookie:
+              description: JWTを入れたHttpOnlyのCookie
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/SignupBadRequest"
         "409":
           description: メールアドレスがすでに登録されている
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: このメールアドレスはすでに登録されています
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -70,9 +82,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/LoginBadRequest"
         "401":
           description: メールアドレスかパスワードが違う
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: メールアドレスまたはパスワードが正しくありません
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -141,7 +159,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Roulette"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/RouletteBadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -182,7 +200,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Roulette"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/RouletteBadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -193,7 +211,7 @@ paths:
       tags: [ルーレット]
       operationId: deleteRoulette
       summary: A009 ルーレット削除
-      description: 項目と抽選履歴も一緒に削除します。
+      description: 項目も一緒に削除します。
       responses:
         "200":
           description: 削除できた
@@ -211,13 +229,7 @@ paths:
       tags: [抽選]
       operationId: spinRoulette
       summary: A010 抽選
-      description: 未当選の項目から1つを決め、当選済みにして履歴に保存します。残りの確率は、比率を保ったまま合計100%に計算し直して抽選します。
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SpinRequest"
+      description: 未当選の項目から1つを決め、当選済みにします。残りの確率は、比率を保ったまま合計100%に計算し直して抽選します。
       responses:
         "201":
           description: 当たった項目
@@ -230,14 +242,18 @@ paths:
                 amount: 3000
                 probability: 30
                 isDrawn: true
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: 未当選の項目が残っていない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                message: すべての金額が当選済みです
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -248,7 +264,7 @@ paths:
       tags: [抽選]
       operationId: resetRoulette
       summary: A011 リセット
-      description: 「もう一度遊ぶ」で使います。全項目を未当選に戻します。抽選履歴は残します。
+      description: 「もう一度遊ぶ」で使います。全項目を未当選に戻します。
       responses:
         "200":
           description: リセット後のルーレット
@@ -263,37 +279,13 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /api/roulettes/{id}/histories:
-    parameters:
-      - $ref: "#/components/parameters/RouletteId"
-    get:
-      tags: [抽選]
-      operationId: getSpinHistories
-      summary: A012 抽選履歴取得
-      description: 新しい順に返します。
-      responses:
-        "200":
-          description: 抽選履歴
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/SpinHistory"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
 components:
   securitySchemes:
     cookieAuth:
       type: apiKey
       in: cookie
       name: token
-      description: JWTを入れるCookie。Cookie名の token は仮の名前です。
+      description: JWTを入れるCookie
 
   parameters:
     RouletteId:
@@ -315,16 +307,100 @@ components:
             $ref: "#/components/schemas/RouletteRequest"
 
   responses:
-    BadRequest:
+    SignupBadRequest:
       description: 入力内容に誤りがある
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            メールアドレスが空:
+              value:
+                message: メールアドレスを入力してください
+            メールアドレスの形式:
+              value:
+                message: メールアドレスの形式が正しくありません
+            メールアドレスの長さ:
+              value:
+                message: メールアドレスは100文字以内で入力してください
+            パスワードが空:
+              value:
+                message: パスワードを入力してください
+            パスワードの条件:
+              value:
+                message: パスワードは8〜72文字の半角英数字と記号で入力してください
+    LoginBadRequest:
+      description: 入力内容に誤りがある
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            メールアドレスが空:
+              value:
+                message: メールアドレスを入力してください
+            パスワードが空:
+              value:
+                message: パスワードを入力してください
+    RouletteBadRequest:
+      description: 入力内容に誤りがある
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            タイトルが空:
+              value:
+                message: タイトルを入力してください
+            タイトルの長さ:
+              value:
+                message: タイトルは50文字以内で入力してください
+            項目の数:
+              value:
+                message: 金額は2〜10個登録してください
+            金額の範囲:
+              value:
+                message: 金額は1〜1,000,000円の整数で入力してください
+            確率の範囲:
+              value:
+                message: 確率は1〜99%の整数で入力してください
+            確率の合計:
+              value:
+                message: 確率の合計を100%にしてください
     Unauthorized:
       description: ログインしていない
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: ログインしてください
     NotFound:
       description: ルーレットが存在しない、または他の人のルーレット
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: ルーレットが見つかりません
     InternalServerError:
       description: サーバーエラー
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: エラーが発生しました。時間をおいてもう一度お試しください
 
   schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: 画面に表示するエラーの文
+
     SignupRequest:
       type: object
       required: [email, password]
@@ -469,37 +545,3 @@ components:
           type: boolean
           description: "false：未当選、true：当選済み"
           example: false
-
-    SpinRequest:
-      type: object
-      properties:
-        playerName:
-          type: string
-          nullable: true
-          maxLength: 50
-          description: 引く人の名前（空欄でもよい）
-          example: 太郎
-
-    SpinHistory:
-      type: object
-      required: [id, playerName, amount, createdAt]
-      properties:
-        id:
-          type: integer
-          format: int64
-          example: 1
-        playerName:
-          type: string
-          nullable: true
-          description: 引いた人の名前。空欄の場合はnull
-          example: 太郎
-        amount:
-          type: integer
-          format: int32
-          description: 抽選した時点の金額（円）
-          example: 3000
-        createdAt:
-          type: string
-          format: date-time
-          description: 抽選日時
-          example: "2027-01-01T10:00:00+09:00"

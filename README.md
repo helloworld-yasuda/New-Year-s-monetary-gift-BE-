@@ -70,14 +70,13 @@ DBクライアントから接続する場合は、ホスト `localhost`、ポー
 
 ### テーブル（予定）
 
-テーブルはまだ作っていません。以下の4つをこれから作ります。
+テーブルはまだ作っていません。以下の3つをこれから作ります。
 
 | テーブル | 内容 |
 | --- | --- |
 | `users` | ユーザー |
 | `roulettes` | ルーレット |
 | `roulette_items` | ルーレットの項目（金額、確率、当選済みフラグ） |
-| `spin_histories` | 抽選履歴 |
 
 ### バックアップを取る
 
@@ -105,4 +104,3 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > d
 | A009 | ルーレット削除 | DELETE | `/api/roulettes/{id}` |
 | A010 | 抽選 | POST | `/api/roulettes/{id}/spins` |
 | A011 | リセット | POST | `/api/roulettes/{id}/reset` |
-| A012 | 抽選履歴取得 | GET | `/api/roulettes/{id}/histories` |
